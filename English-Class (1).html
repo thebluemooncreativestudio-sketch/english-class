@@ -1,0 +1,83 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>English Class</title><meta name="color-scheme" content="dark">
+<style>
+:root{--bg:#0b1220;--card:#141c2e;--line:#26324d;--tx:#e8edf7;--mut:#8b97b3;--ac:#00b8e6;--gd:#f5b800;--ok:#3ddc97;--bad:#ff7b7b}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,Arial,sans-serif;display:flex;flex-direction:column}
+header{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}h1{font-size:18px;margin:0;color:var(--ac)}
+button,select,input{font:inherit;color:var(--tx);background:#0e1626;border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:0}button{cursor:pointer}.p{background:var(--ac)!important;color:#04121a!important;font-weight:700}.d{color:var(--bad)}
+#set{padding:12px;border-bottom:1px solid var(--line);background:var(--card)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.mut{color:var(--mut);font-size:13px}
+#chat{flex:1;overflow:auto;padding:12px;max-width:780px;width:100%;margin:auto}
+.b{max-width:88%;padding:10px 13px;border-radius:14px;margin:8px 0;line-height:1.45;font-size:17px}.t{background:var(--card);border:1px solid var(--line)}.u{background:#0f3a4a;margin-left:auto}
+.fx{font-size:14px;margin:2px 0 8px auto;max-width:88%}.bad{color:var(--bad);text-decoration:line-through}.good{color:var(--ok);font-weight:700}.tip{color:var(--gd)}
+footer{border-top:1px solid var(--line);padding:10px;background:var(--card)}#bar{max-width:780px;margin:auto}
+#st{text-align:center;font-weight:700;margin-bottom:8px;font-size:17px}.live{color:var(--ok)}.think{color:var(--gd)}
+#typed{flex:1}
+</style></head><body>
+<header><h1>🎓 English Class</h1><div class="row" style="margin:0"><button id="bGear">⚙</button><button id="bEnd" class="d" hidden>End class</button></div></header>
+<div id="set">
+<div class="mut">বিনামূল্যে Gemini key: aistudio.google.com → Get API key। key শুধু তোমার ডিভাইসে থাকে।</div>
+<div class="row"><input id="key" type="password" placeholder="Gemini API key" style="flex:1;min-width:200px"><input id="model" style="width:170px"></div>
+<div class="row"><label class="mut">Voice <select id="vo"></select></label><label class="mut">Speed <input id="rate" type="range" min="0.6" max="1.2" step="0.05"></label>
+<label class="mut">Teacher speed <select id="fast"><option value="1">⚡ Fast reply</option><option value="0">Smarter (slower)</option></select></label><label class="mut">Level <select id="lvl"><option>Beginner</option><option>Intermediate</option></select></label>
+<label class="mut"><input id="say" type="checkbox" checked> শুদ্ধ বাক্য teacher মুখে বলবে</label><button id="bTest">🔊 Test</button></div>
+<div class="row"><button id="bStart" class="p">▶ Start class</button></div></div>
+<div id="chat"></div>
+<footer><div id="bar"><div id="st">—</div>
+<div class="row" style="margin:0"><input id="typed" placeholder="Mic না চললে এখানে টাইপ করো…"><button id="bSend">Send</button><button id="bMic" class="p">🎙</button><button id="bPause">⏸</button></div></div></footer>
+<script>
+const $=s=>document.querySelector(s),LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let S=LS('cl_set',{key:'',model:'gemini-2.5-flash',voice:'',rate:.9,lvl:'Beginner',say:true}),N=LS('ec_notes',[]),hist=[],on=false,paused=false,rec=null,busy=false,miss=0,wl=null,turn=0;
+$('#key').value=S.key;$('#model').value=S.model;$('#rate').value=S.rate;$('#lvl').value=S.lvl;$('#fast').value=S.fast===false?'0':'1';$('#say').checked=S.say;
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let voices=[];const loadV=()=>{voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));$('#vo').innerHTML=voices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${v.lang})</option>`).join('');
+ const p=voices.find(v=>v.name==S.voice)||voices.find(v=>/en-IN|en-GB/.test(v.lang))||voices[0];if(p)$('#vo').value=p.name};speechSynthesis.onvoiceschanged=loadV;loadV();
+const speak=t=>new Promise(r=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),v=voices.find(x=>x.name==$('#vo').value);if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=+$('#rate').value;let dn=false;const f=()=>{if(!dn){dn=true;clearTimeout(sT);r()}};const sT=setTimeout(f,Math.max(4000,t.length*120/(u.rate||1)+3000));u.onend=f;u.onerror=f;speechSynthesis.speak(u)});
+const status=(t,c)=>{$('#st').textContent=t;$('#st').className=c||''};
+const bub=(t,c)=>{const d=document.createElement('div');d.className='b '+c;d.textContent=t;$('#chat').appendChild(d);$('#chat').scrollTop=1e9;return d};
+const fx=h=>{const d=document.createElement('div');d.className='fx';d.innerHTML=h;$('#chat').appendChild(d);$('#chat').scrollTop=1e9};
+$('#bGear').onclick=()=>$('#set').hidden=!$('#set').hidden;$('#bTest').onclick=()=>speak('Hello! I am your English teacher.');
+function saveSet(){const old=S;S={key:$('#key').value.trim(),model:$('#model').value.trim(),voice:$('#vo').value,rate:+$('#rate').value,lvl:$('#lvl').value,say:$('#say').checked,fast:$('#fast').value=='1'};if(S.fast!==old.fast){S.model='';$('#model').value='';found=null}SV('cl_set',S)}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+/* AI */
+const SYS=()=>`You are a friendly, patient spoken-English teacher having a live voice conversation with an adult Bengali-speaking learner (level: ${S.lvl}). Talk like a real spoken-English class: use simple everyday words, short sentences (max 2), react naturally to what the learner says, then ask ONE easy follow-up question. Move through varied topics (day, family, food, work, dreams, past and future events). The learner's words come from speech recognition, so ignore capitalization/punctuation. If they speak Bengali, give the English version in "corrected" and gently ask them to try in English. Reply ONLY with JSON: {"reply":"your spoken reply","corrected":"natural correct version of what the learner said","mistakes":[{"wrong":"","right":"","bn":"short Bengali explanation"}],"tip_bn":"optional one short Bengali tip"}. mistakes=[] if there are none.`;
+let found=null,noThink=false;
+async function discover(){if(found)return found;try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(S.key));const j=await r.json();
+ const v=x=>parseFloat((x.match(/(\d+(\.\d+)?)/)||[0,0])[1]);
+ found=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/flash/.test(m.name)&&!/image|tts|live|audio|embed|robotics|computer|exp/.test(m.name)).map(m=>m.name.replace('models/','')).sort((a,b)=>(S.fast!==false?(/lite/.test(a)?0:1)-(/lite/.test(b)?0:1):0)||v(b)-v(a)||(S.fast!==false?(/lite/.test(a)?0:1)-(/lite/.test(b)?0:1):(/lite/.test(a)?1:0)-(/lite/.test(b)?1:0))||(/preview/.test(a)?1:0)-(/preview/.test(b)?1:0))}catch(e){found=[]}return found}
+async function gem(sys,contents,json){let last,tried=new Set(),list=S.model?[S.model]:[];
+ for(let k=0;k<2;k++){for(const m of list){if(!m||tried.has(m))continue;tried.add(m);try{
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent?key='+encodeURIComponent(S.key),{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents,generationConfig:Object.assign(json?{responseMimeType:'application/json',temperature:.7,maxOutputTokens:400}:{temperature:.5},noThink?{}:{thinkingConfig:{thinkingBudget:0}})})});
+  const j=await r.json();if(!r.ok){const e=new Error(j.error?.message||r.status);e.status=r.status;if(r.status==400&&/think/i.test(e.message)&&!noThink){noThink=true;tried.delete(m);list=[m,...list];throw e}throw e}
+  const t=j.candidates[0].content.parts[0].text;if(m!=S.model){S.model=m;$('#model').value=m;SV('cl_set',S)}return json?JSON.parse(t.replace(/```json|```/g,'')):t}
+  catch(e){last=e;if([401,403,429].includes(e.status))throw e}}
+ if(k==0)list=await discover()}
+ throw last}
+/* class loop */
+$('#bStart').onclick=async()=>{saveSet();if(!S.key)return alert('আগে Gemini key বসাও (⚙)। key ছাড়া কথোপকথন চলবে না।');if(!SR)return alert('Chrome বা Edge ব্যবহার করো।');
+ try{const ms=await navigator.mediaDevices.getUserMedia({audio:true});ms.getTracks().forEach(t=>t.stop())}catch(e){return alert('Mic permission পাওয়া যায়নি। Address bar-এর 🔒 → Microphone → Allow করে আবার Start চাপো।')}
+ $('#set').hidden=true;$('#bEnd').hidden=false;$('#chat').innerHTML='';hist=[];on=true;paused=false;turn=0;try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+ const hi='Hi! I am your English teacher. How was your day?';hist.push({role:'model',parts:[{text:JSON.stringify({reply:hi,corrected:'',mistakes:[]})}]});bub(hi,'t');status('Teacher is speaking…');await speak(hi);listen()};
+function listen(){if(!on||paused||busy)return;speechSynthesis.cancel();rec=new SR();rec.lang='en-IN';rec.interimResults=true;rec.continuous=false;let fin='',live=null;
+ status('🎙 Your turn — speak now','live');
+ rec.onresult=e=>{let s='';for(const r of e.results)s+=r[0].transcript;fin=s;if(!live)live=bub('','u');live.textContent=s;$('#chat').scrollTop=1e9};
+ rec.onerror=e=>{const h={'not-allowed':'Mic permission block করা আছে — browser-এর address bar-এর 🔒 চেপে Microphone → Allow করো।','service-not-allowed':'এই browser-এ speech recognition বন্ধ — Chrome বা Edge ব্যবহার করো।','network':'Speech recognition-এর জন্য ইন্টারনেট লাগে — net চেক করো।','audio-capture':'Mic পাওয়া যাচ্ছে না — অন্য app mic ব্যবহার করছে কিনা দেখো।','no-speech':'','aborted':''}[e.error];
+  if(h){status('⚠ '+h);if(e.error!='network')fx('<span style="color:var(--bad)">Mic error: '+e.error+'</span>')}if(/not-allowed|service-not-allowed|audio-capture/.test(e.error))on=false};
+ rec.onend=()=>{rec=null;if(!on||paused)return;if(fin.trim()){miss=0;respond(fin.trim(),live)}else{if(live)live.remove();if(++miss<4)setTimeout(listen,300);else{miss=0;status('কোনো কথা শোনা যায়নি — 🎙 চেপে আবার বলো')}}};
+ try{rec.start()}catch(e){}}
+async function respond(t,ub){busy=true;status('Teacher is thinking…','think');
+ try{const contents=[...hist.slice(-8),{role:'user',parts:[{text:t}]}];const filler=setTimeout(()=>{if(busy)speak(['Hmm.','I see.','Okay.','Mm-hmm.'][turn%4])},1300);let r;try{r=await gem(SYS(),contents,true)}finally{clearTimeout(filler)}speechSynthesis.cancel();hist.push({role:'user',parts:[{text:t}]},{role:'model',parts:[{text:JSON.stringify(r)}]});turn++;
+  const mk=r.mistakes||[];mk.forEach(m=>{if(!N.some(n=>n.wrong==m.wrong&&n.right==m.right))N.unshift(m)});N=N.slice(0,200);SV('ec_notes',N);
+  const same=!mk.length||String(r.corrected||'').toLowerCase().replace(/[^a-z ]/g,'')==t.toLowerCase().replace(/[^a-z ]/g,'');
+  fx(same?'<span class="good">✅ Great sentence!</span>':`<span class="good">${esc(r.corrected)}</span>`+mk.map(m=>`<div><span class="bad">${esc(m.wrong)}</span> → <span class="good">${esc(m.right)}</span> <span class="mut">${esc(m.bn)}</span></div>`).join('')+(r.tip_bn?`<div class="tip">💡 ${esc(r.tip_bn)}</div>`:''));
+  bub(r.reply,'t');busy=false;status('Teacher is speaking…');
+  await speak(r.reply);if(S.say&&!same&&r.corrected)await speak('You can say: '+r.corrected);listen()}
+ catch(e){busy=false;status('Error — আবার চেষ্টা করো');fx('<span style="color:var(--bad)">'+esc(e.message)+'</span><br><span class="mut">key/model ঠিক আছে কিনা দেখো (⚙) বা একটু পরে বলো। Free limit শেষ হলে পরে চেষ্টা করো।</span>')}}
+$('#bMic').onclick=()=>{paused=false;if(!on){if($('#chat').children.length){on=true}else return}busy=false;if(rec){rec.stop()}else listen()};
+$('#bPause').onclick=()=>{paused=!paused;$('#bPause').textContent=paused?'▶':'⏸';if(paused){speechSynthesis.cancel();rec&&rec.abort();status('Paused')}else listen()};
+$('#bSend').onclick=()=>{const t=$('#typed').value.trim();if(!t||!on||busy)return;$('#typed').value='';rec&&rec.abort();bub(t,'u');respond(t)};
+$('#typed').onkeydown=e=>{if(e.key=='Enter')$('#bSend').click()};
+$('#bEnd').onclick=async()=>{on=false;speechSynthesis.cancel();rec&&rec.abort();wl&&wl.release().catch(()=>{});$('#bEnd').hidden=true;status('Summary তৈরি হচ্ছে…','think');
+ if(turn<1){status('Class শেষ।');return}
+ try{const t=await gem('You are an English teacher. In Bengali (keep English examples), write a short class summary for the learner: 1) what they did well, 2) their top 3 repeated mistakes with the correct form, 3) one thing to practise tomorrow. Max 120 words.',hist.slice(-30).map(h=>({role:h.role,parts:[{text:h.parts[0].text}]})).concat([{role:'user',parts:[{text:'Please give the summary now.'}]}]),false);
+  const d=bub(t,'t');d.style.whiteSpace='pre-wrap';status('Class শেষ। নতুন class-এর জন্য ⚙ → Start')}catch(e){status('Class শেষ।')}};
+</script></body></html>
